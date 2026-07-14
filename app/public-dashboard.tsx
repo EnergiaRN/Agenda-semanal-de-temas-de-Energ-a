@@ -8,6 +8,7 @@ type FilterState = { week: string; area: string; status: string; origin: string;
 type ComparisonPeriod = "week" | "month" | "year";
 
 const initialFilters: FilterState = { week: "", area: "", status: "", origin: "", search: "" };
+const currentYear = String(new Date().getFullYear());
 
 function periodDetails(topic: Topic, period: ComparisonPeriod) {
   const date = new Date(`${topic.scheduledDate}T12:00:00`);
@@ -60,7 +61,10 @@ export function PublicDashboard() {
 
   const comparisonSeries = useMemo(() => {
     const grouped = new Map<string, { key:string; label:string; sort:string; total:number; published:number; notFulfilled:number; postponed:number; open:number }>();
-    topics.filter((t) => !comparisonArea || t.area === comparisonArea).forEach((topic) => {
+    topics.filter((t) =>
+      (!comparisonArea || t.area === comparisonArea) &&
+      (comparisonPeriod !== "month" || topic.scheduledDate.startsWith(currentYear))
+    ).forEach((topic) => {
       const period = periodDetails(topic, comparisonPeriod);
       const bucket = grouped.get(period.key) ?? { ...period, total:0, published:0, notFulfilled:0, postponed:0, open:0 };
       bucket.total += 1;
@@ -70,8 +74,8 @@ export function PublicDashboard() {
       else if (topic.status !== "Cancelado") bucket.open += 1;
       grouped.set(period.key, bucket);
     });
-    const limit = comparisonPeriod === "week" ? 12 : comparisonPeriod === "month" ? 12 : 8;
-    return [...grouped.values()].sort((a,b) => a.sort.localeCompare(b.sort)).slice(-limit);
+    const sorted = [...grouped.values()].sort((a,b) => a.sort.localeCompare(b.sort));
+    return comparisonPeriod === "week" ? sorted.slice(-4) : sorted;
   }, [topics, comparisonArea, comparisonPeriod]);
   const maxComparison = Math.max(1, ...comparisonSeries.flatMap((item) => [item.published, item.notFulfilled, item.postponed, item.open]));
 
@@ -111,7 +115,7 @@ export function PublicDashboard() {
           <section className="dashboard-grid">
             <article className="panel"><div className="panel-head"><div><h2>Distribución por área</h2><div className="panel-sub">Cantidad de temas en la selección</div></div></div>{byArea.length ? <div className="bar-list">{byArea.map(([area, value]) => <div className="bar-row" key={area}><div className="bar-label" title={area}>{area}</div><div className="bar-track"><div className="bar-fill" style={{width:`${(value/maxArea)*100}%`}} /></div><div className="bar-number">{value}</div></div>)}</div> : <div className="empty">No hay temas para estos filtros.</div>}</article>
             <article className="panel comparison-panel">
-              <div className="panel-head chart-head"><div><h2>Evolución de la agenda</h2><div className="panel-sub">Comparación semanal, mensual o anual</div></div></div>
+              <div className="panel-head chart-head"><div><h2>Evolución de la agenda</h2><div className="panel-sub">{comparisonPeriod === "week" ? "Últimas cuatro semanas" : comparisonPeriod === "month" ? `Meses del año en curso (${currentYear})` : "Histórico completo por año"}</div></div></div>
               <div className="chart-filters" aria-label="Filtros del gráfico de evolución">
                 <div className="period-switch" role="group" aria-label="Período de comparación">{(["week","month","year"] as ComparisonPeriod[]).map((period) => <button key={period} className={comparisonPeriod===period?"active":""} onClick={()=>setComparisonPeriod(period)}>{period === "week" ? "Semanal" : period === "month" ? "Mensual" : "Anual"}</button>)}</div>
                 <div className="field compact"><label htmlFor="comparisonArea">Área del gráfico</label><select id="comparisonArea" value={comparisonArea} onChange={(e)=>setComparisonArea(e.target.value)}><option value="">Todas las áreas</option>{areas.map((area)=><option key={area}>{area}</option>)}</select></div>
