@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1783987829750,
+      "tag": "0000_ancient_tusk",
+      "breakpoints": true
+    }
+  ]
+}
