@@ -91,6 +91,7 @@ a { color: inherit; }
 .period-switch { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--rn-soft); border: 1px solid var(--rn-border); }
 .period-switch button { border: 0; background: transparent; color: var(--rn-muted); border-radius: 9px; padding: 8px 11px; font-size: 12px; font-weight: 800; }
 .period-switch button.active { background: var(--rn-ink); color: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.12); }
+.measure-switch button.active { background: var(--rn-blue); }
 .field.compact { min-width: 190px; }
 .field.compact select { padding: 8px 10px; font-size: 12px; }
 .column-chart { display: flex; align-items: stretch; gap: 10px; min-height: 255px; overflow-x: auto; padding: 8px 4px 2px; border-bottom: 1px solid var(--rn-border); }
