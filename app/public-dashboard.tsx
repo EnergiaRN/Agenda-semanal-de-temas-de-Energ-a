@@ -11,6 +11,16 @@ type ComparisonMeasure = "count" | "percent";
 const initialFilters: FilterState = { week: "", area: "", status: "", origin: "", search: "" };
 const currentYear = String(new Date().getFullYear());
 
+function isoWeekNumber(dateString: string) {
+  const date = new Date(`${dateString}T12:00:00Z`);
+  const weekday = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - weekday + 3);
+  const firstThursday = new Date(Date.UTC(date.getUTCFullYear(), 0, 4, 12));
+  const firstWeekday = (firstThursday.getUTCDay() + 6) % 7;
+  firstThursday.setUTCDate(firstThursday.getUTCDate() - firstWeekday + 3);
+  return 1 + Math.round((date.getTime() - firstThursday.getTime()) / 604800000);
+}
+
 function periodDetails(topic: Topic, period: ComparisonPeriod) {
   const date = new Date(`${topic.scheduledDate}T12:00:00`);
   if (period === "year") return { key: topic.scheduledDate.slice(0, 4), label: topic.scheduledDate.slice(0, 4), sort: topic.scheduledDate.slice(0, 4) };
@@ -19,7 +29,7 @@ function periodDetails(topic: Topic, period: ComparisonPeriod) {
     label: date.toLocaleDateString("es-AR", { month: "short", year: "numeric" }).replace(" de ", " "),
     sort: topic.scheduledDate.slice(0, 7),
   };
-  return { key: topic.weekId, label: topic.weekLabel.replace("Semana del ", "").replace(" al ", "–"), sort: topic.weekStart };
+  return { key: topic.weekId, label: `S${isoWeekNumber(topic.scheduledDate)} · ${topic.weekLabel.replace("Semana del ", "").replace(" al ", "–")}`, sort: topic.weekStart };
 }
 
 export function PublicDashboard() {
@@ -37,7 +47,7 @@ export function PublicDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  const weeks = useMemo(() => [...new Map(topics.map((t) => [t.weekId, { id: t.weekId, label: t.weekLabel, start: t.weekStart }])).values()].sort((a,b) => b.start.localeCompare(a.start)), [topics]);
+  const weeks = useMemo(() => [...new Map(topics.map((t) => [t.weekId, { id: t.weekId, label: t.weekLabel, start: t.weekStart, number: isoWeekNumber(t.scheduledDate) }])).values()].sort((a,b) => b.start.localeCompare(a.start)), [topics]);
   const areas = useMemo(() => [...new Set(topics.map((t) => t.area))].sort(), [topics]);
   const statuses = useMemo(() => [...new Set(topics.map((t) => t.status))].sort(), [topics]);
 
@@ -52,6 +62,7 @@ export function PublicDashboard() {
     (!filters.origin || t.origin === filters.origin) &&
     (!filters.search || `${t.title} ${t.area}`.toLocaleLowerCase("es").includes(filters.search.toLocaleLowerCase("es")))
   ), [topics, filters]);
+  const selectedWeek = weeks.find((week) => week.id === filters.week);
 
   const published = filtered.filter((t) => t.status === "Publicado").length;
   const postponed = filtered.filter((t) => t.status === "Postergado").length;
@@ -103,12 +114,13 @@ export function PublicDashboard() {
         </section>
         <div className="content">
           <section className="filter-panel" aria-label="Filtros del tablero">
-            <div className="field"><label htmlFor="week">Semana</label><select id="week" value={filters.week} onChange={(e) => setFilters({...filters, week:e.target.value})}><option value="">Todas</option>{weeks.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}</select></div>
+            <div className="field"><label htmlFor="week">Semana</label><select id="week" value={filters.week} onChange={(e) => setFilters({...filters, week:e.target.value})}><option value="">Todas las semanas</option>{weeks.map((w) => <option key={w.id} value={w.id}>Semana {w.number} · {w.label.replace("Semana del ", "")}</option>)}</select></div>
             <div className="field"><label htmlFor="area">Área</label><select id="area" value={filters.area} onChange={(e) => setFilters({...filters, area:e.target.value})}><option value="">Todas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select></div>
             <div className="field"><label htmlFor="status">Estado</label><select id="status" value={filters.status} onChange={(e) => setFilters({...filters, status:e.target.value})}><option value="">Todos</option>{statuses.map((s) => <option key={s}>{s}</option>)}</select></div>
             <div className="field"><label htmlFor="origin">Origen</label><select id="origin" value={filters.origin} onChange={(e) => setFilters({...filters, origin:e.target.value})}><option value="">Todos</option><option>Planificado</option><option>No planificado</option></select></div>
             <div className="field"><label htmlFor="search">Buscar tema</label><input id="search" value={filters.search} onChange={(e) => setFilters({...filters, search:e.target.value})} placeholder="Palabra o área" /></div>
           </section>
+          {selectedWeek && <section className="week-focus" aria-live="polite"><div className="week-focus-number"><span>Semana</span>{selectedWeek.number}</div><div><strong>Semana {selectedWeek.number} del año</strong><span>{selectedWeek.label}</span></div></section>}
           <section className="metrics">
             <div className="metric" style={{"--tone":"#007BE0"} as React.CSSProperties}><div className="metric-label">Temas en agenda</div><div className="metric-value">{filtered.length}</div><div className="metric-note">Para los filtros seleccionados</div></div>
             <div className="metric" style={{"--tone":"#6AC64F"} as React.CSSProperties}><div className="metric-label">Publicados</div><div className="metric-value">{published}</div><div className="metric-note">{execution}% de ejecución</div></div>
