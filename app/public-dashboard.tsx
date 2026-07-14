@@ -65,7 +65,7 @@ export function PublicDashboard() {
     const grouped = new Map<string, { key:string; label:string; sort:string; total:number; published:number; notFulfilled:number; postponed:number; open:number }>();
     topics.filter((t) =>
       (!comparisonArea || t.area === comparisonArea) &&
-      (comparisonPeriod !== "month" || topic.scheduledDate.startsWith(currentYear))
+      (comparisonPeriod !== "month" || t.scheduledDate.startsWith(currentYear))
     ).forEach((topic) => {
       const period = periodDetails(topic, comparisonPeriod);
       const bucket = grouped.get(period.key) ?? { ...period, total:0, published:0, notFulfilled:0, postponed:0, open:0 };
