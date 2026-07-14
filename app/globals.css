@@ -99,6 +99,7 @@ a { color: inherit; }
 .chart-column { position: relative; width: min(22px, 28%); min-height: 2px; border-radius: 5px 5px 1px 1px; transition: height .25s ease; }
 .chart-column span { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); color: var(--rn-muted); font-size: 10px; font-weight: 800; }
 .chart-column.published { background: var(--rn-green); }
+.chart-column.not-fulfilled { background: var(--rn-danger); }
 .chart-column.postponed { background: #f0ad3d; }
 .chart-column.open { background: var(--rn-blue); }
 .period-caption { min-height: 42px; color: var(--rn-muted); font-size: 10px; line-height: 1.25; text-align: center; }
@@ -119,6 +120,7 @@ a { color: inherit; }
 .status-planificado { background: #e8f3fc; color: #0069bf; }
 .status-en-producción { background: #eee9fb; color: #6342a7; }
 .status-publicado { background: #e7f6e3; color: #347d27; }
+.status-no-cumplido { background: #f8e5e3; color: #9b3732; }
 .status-postergado { background: #fff1d7; color: #925b00; }
 .status-cancelado { background: #f8e5e3; color: #9b3732; }
 

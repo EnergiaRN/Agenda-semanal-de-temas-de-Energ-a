@@ -13,7 +13,7 @@ export type Topic = {
   updatedAt: string;
 };
 
-export const STATUSES = ["Planificado", "En producción", "Publicado", "Postergado", "Cancelado"] as const;
+export const STATUSES = ["Planificado", "En producción", "Publicado", "No cumplido", "Postergado", "Cancelado"] as const;
 
 export const AREAS = [
   "AMBIENTE",

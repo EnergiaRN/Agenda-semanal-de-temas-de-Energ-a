@@ -59,12 +59,13 @@ export function PublicDashboard() {
   const maxArea = Math.max(1, ...byArea.map(([,v]) => v));
 
   const comparisonSeries = useMemo(() => {
-    const grouped = new Map<string, { key:string; label:string; sort:string; total:number; published:number; postponed:number; open:number }>();
+    const grouped = new Map<string, { key:string; label:string; sort:string; total:number; published:number; notFulfilled:number; postponed:number; open:number }>();
     topics.filter((t) => !comparisonArea || t.area === comparisonArea).forEach((topic) => {
       const period = periodDetails(topic, comparisonPeriod);
-      const bucket = grouped.get(period.key) ?? { ...period, total:0, published:0, postponed:0, open:0 };
+      const bucket = grouped.get(period.key) ?? { ...period, total:0, published:0, notFulfilled:0, postponed:0, open:0 };
       bucket.total += 1;
       if (topic.status === "Publicado") bucket.published += 1;
+      else if (topic.status === "No cumplido") bucket.notFulfilled += 1;
       else if (topic.status === "Postergado") bucket.postponed += 1;
       else if (topic.status !== "Cancelado") bucket.open += 1;
       grouped.set(period.key, bucket);
@@ -72,7 +73,7 @@ export function PublicDashboard() {
     const limit = comparisonPeriod === "week" ? 12 : comparisonPeriod === "month" ? 12 : 8;
     return [...grouped.values()].sort((a,b) => a.sort.localeCompare(b.sort)).slice(-limit);
   }, [topics, comparisonArea, comparisonPeriod]);
-  const maxComparison = Math.max(1, ...comparisonSeries.flatMap((item) => [item.published, item.postponed, item.open]));
+  const maxComparison = Math.max(1, ...comparisonSeries.flatMap((item) => [item.published, item.notFulfilled, item.postponed, item.open]));
 
   const byDay = Object.entries(filtered.reduce<Record<string, Topic[]>>((acc, t) => { const key = `${t.scheduledDate}|${t.dayLabel}`; (acc[key] ??= []).push(t); return acc; }, {})).sort((a,b) => a[0].localeCompare(b[0]));
   const lastUpdated = topics.length ? new Date(Math.max(...topics.map((t) => new Date(t.updatedAt).getTime()))).toLocaleString("es-AR", { dateStyle: "long", timeStyle: "short" }) : "sin datos";
@@ -115,8 +116,8 @@ export function PublicDashboard() {
                 <div className="period-switch" role="group" aria-label="Período de comparación">{(["week","month","year"] as ComparisonPeriod[]).map((period) => <button key={period} className={comparisonPeriod===period?"active":""} onClick={()=>setComparisonPeriod(period)}>{period === "week" ? "Semanal" : period === "month" ? "Mensual" : "Anual"}</button>)}</div>
                 <div className="field compact"><label htmlFor="comparisonArea">Área del gráfico</label><select id="comparisonArea" value={comparisonArea} onChange={(e)=>setComparisonArea(e.target.value)}><option value="">Todas las áreas</option>{areas.map((area)=><option key={area}>{area}</option>)}</select></div>
               </div>
-              {comparisonSeries.length ? <div className="column-chart">{comparisonSeries.map((item) => <div className="column-group" key={item.key} title={`${item.label}: ${item.total} temas`}><div className="columns"><div className="chart-column published" style={{height:`${(item.published/maxComparison)*100}%`}}><span>{item.published}</span></div><div className="chart-column postponed" style={{height:`${(item.postponed/maxComparison)*100}%`}}><span>{item.postponed}</span></div><div className="chart-column open" style={{height:`${(item.open/maxComparison)*100}%`}}><span>{item.open}</span></div></div><div className="period-caption">{item.label}<strong>{item.total} temas</strong></div></div>)}</div> : <div className="empty">No hay datos para esta comparación.</div>}
-              <div className="legend"><span><i style={{background:"#6AC64F"}}/>Publicado</span><span><i style={{background:"#F0AD3D"}}/>Postergado</span><span><i style={{background:"#007BE0"}}/>En curso</span></div>
+              {comparisonSeries.length ? <div className="column-chart">{comparisonSeries.map((item) => <div className="column-group" key={item.key} title={`${item.label}: ${item.total} temas`}><div className="columns"><div className="chart-column published" style={{height:`${(item.published/maxComparison)*100}%`}}><span>{item.published}</span></div><div className="chart-column not-fulfilled" style={{height:`${(item.notFulfilled/maxComparison)*100}%`}}><span>{item.notFulfilled}</span></div><div className="chart-column postponed" style={{height:`${(item.postponed/maxComparison)*100}%`}}><span>{item.postponed}</span></div><div className="chart-column open" style={{height:`${(item.open/maxComparison)*100}%`}}><span>{item.open}</span></div></div><div className="period-caption">{item.label}<strong>{item.total} temas</strong></div></div>)}</div> : <div className="empty">No hay datos para esta comparación.</div>}
+              <div className="legend"><span><i style={{background:"#6AC64F"}}/>Publicado</span><span><i style={{background:"#B8443D"}}/>No cumplido</span><span><i style={{background:"#F0AD3D"}}/>Postergado</span><span><i style={{background:"#007BE0"}}/>En curso</span></div>
             </article>
             <article className="panel full"><div className="panel-head"><div><h2>Agenda detallada</h2><div className="panel-sub">Temas agrupados por día</div></div></div>{byDay.length ? <div className="agenda">{byDay.map(([key, list]) => <div className="day-group" key={key}><div className="day-label">{list[0].dayLabel}<br/><span style={{fontWeight:500,color:"#5e6864"}}>{new Date(`${list[0].scheduledDate}T12:00:00`).toLocaleDateString("es-AR", {day:"numeric",month:"short"})}</span></div><div className="topic-list">{list.map((t) => <div className="topic-card" key={t.id}><div><div className="topic-area">{t.area}</div>{t.origin === "No planificado" && <div className="origin-tag">No planificado</div>}</div><div className="topic-title">{t.title}</div><div className={statusClass(t.status)}>{t.status}</div></div>)}</div></div>)}</div> : <div className="empty">No hay temas para mostrar.</div>}</article>
           </section>
