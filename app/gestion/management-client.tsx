@@ -62,10 +62,15 @@ export function ManagementClient({userEmail,signOutPath}:{userEmail:string;signO
   const [extraArea,setExtraArea]=useState<string>(AREAS[0]);
   const [extraTitle,setExtraTitle]=useState("");
   const [extraSource,setExtraSource]=useState("Interno");
+  const [editingId,setEditingId]=useState<string|null>(null);
+  const [editTitle,setEditTitle]=useState("");
+  const [actionId,setActionId]=useState<string|null>(null);
+  const [listNotice,setListNotice]=useState<{type:"success"|"error";text:string}|null>(null);
 
   const load=()=>fetch("/api/topics").then(r=>r.json()).then(d=>setTopics(d.topics??[]));
   useEffect(()=>{load();},[]);
   const currentTopics=useMemo(()=>topics.filter(t=>t.weekId===weekStart),[topics,weekStart]);
+  const currentByDay=useMemo(()=>Object.entries(currentTopics.reduce<Record<string,Topic[]>>((acc,t)=>{const key=`${t.scheduledDate}|${t.dayLabel}`;(acc[key]??=[]).push(t);return acc;},{})).sort((a,b)=>a[0].localeCompare(b[0])),[currentTopics]);
 
   function detect() {
     const parsed=parseMessage(message,weekStart);
@@ -94,11 +99,33 @@ export function ManagementClient({userEmail,signOutPath}:{userEmail:string;signO
   async function setStatus(id:string,status:string) {
     setTopics(ts=>ts.map(t=>t.id===id?{...t,status}:t));
     const response=await fetch("/api/topics",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({id,status})});
-    if(!response.ok){setNotice({type:"error",text:"No se pudo actualizar el estado."});await load();}
+    if(!response.ok){setListNotice({type:"error",text:"No se pudo actualizar el estado."});await load();}
+  }
+  function beginEdit(topic:Topic) {
+    setEditingId(topic.id); setEditTitle(topic.title); setListNotice(null);
+  }
+  async function saveTitle(id:string) {
+    const title=editTitle.trim();
+    if(!title)return;
+    setActionId(id); setListNotice(null);
+    const response=await fetch("/api/topics",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({id,title})});
+    const data=await response.json(); setActionId(null);
+    if(!response.ok){setListNotice({type:"error",text:data.error??"No se pudo editar el tema."});return;}
+    setTopics(ts=>ts.map(t=>t.id===id?{...t,title}:t)); setEditingId(null); setEditTitle("");
+    setListNotice({type:"success",text:"Texto del tema actualizado."});
+  }
+  async function deleteTopic(topic:Topic) {
+    if(!window.confirm(`¿Eliminar este tema de la agenda?\n\n${topic.title}`))return;
+    setActionId(topic.id); setListNotice(null);
+    const response=await fetch("/api/topics",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({id:topic.id})});
+    const data=await response.json(); setActionId(null);
+    if(!response.ok){setListNotice({type:"error",text:data.error??"No se pudo eliminar el tema."});return;}
+    setTopics(ts=>ts.filter(t=>t.id!==topic.id)); if(editingId===topic.id){setEditingId(null);setEditTitle("");}
+    setListNotice({type:"success",text:"Tema eliminado de la agenda."});
   }
 
   return <div className="manage-shell">
-    <header className="topbar"><a className="brand" href="/"><i className="brand-mark"/><span><strong>Gestión de agenda</strong><span>Secretaría de Energía y Ambiente</span></span></a><div className="top-actions"><a className="manage-link" href="/">Ver tablero público</a><a className="manage-link" href={signOutPath}>Salir</a></div></header>
+    <header className="topbar"><a className="brand" href="/"><img className="brand-logo" src="/logo-secretaria-energia-ambiente.jpg" alt="Secretaría de Energía y Ambiente · Gobierno de Río Negro"/></a><div className="top-actions"><a className="manage-link" href="/">Ver tablero público</a><a className="manage-link" href={signOutPath}>Salir</a></div></header>
     <main className="manage-main">
       <div className="manage-intro"><div><div className="eyebrow">Carga privada</div><h1>Pegá el mensaje. Nada más.</h1><p>El sistema separa días, áreas y temas. Revisás el resultado y confirmás una sola vez. Si aparece algo nuevo durante la semana, lo sumás abajo en pocos segundos.</p></div><div className="helper">Sesión: {userEmail}</div></div>
       <div className="steps"><span className={`step ${!drafts.length?"active":""}`}>1 · Pegar mensaje</span><span className={`step ${drafts.length?"active":""}`}>2 · Revisar</span><span className="step">3 · Confirmar</span></div>
@@ -122,7 +149,18 @@ export function ManagementClient({userEmail,signOutPath}:{userEmail:string;signO
         </div>
       </section>
 
-      <section className="panel manage-list"><div className="panel-head"><div><h2>Estado de la semana</h2><div className="panel-sub">Un toque alcanza para actualizar cada tema.</div></div><div className="field"><label htmlFor="manageWeek">Semana</label><input id="manageWeek" type="date" value={weekStart} onChange={e=>setWeekStart(e.target.value)}/></div></div>{currentTopics.length?currentTopics.map(t=><div className="manage-topic" key={t.id}><div><div className="topic-area">{t.area}</div>{t.origin==="No planificado"&&<div className="origin-tag">No planificado</div>}<div className={statusClass(t.status)} style={{marginTop:6}}>{t.status}</div></div><div className="topic-title">{t.title}</div><div className="quick-status">{STATUSES.map(s=><button key={s} className={t.status===s?"selected":""} onClick={()=>setStatus(t.id,s)}>{s}</button>)}</div></div>):<div className="empty">Todavía no hay temas para esta semana.</div>}</section>
+      <section className="panel manage-list">
+        <div className="panel-head"><div><h2>Estado de la semana</h2><div className="panel-sub">Actualizá el estado, corregí el texto o eliminá un tema.</div></div><div className="field"><label htmlFor="manageWeek">Semana</label><input id="manageWeek" type="date" value={weekStart} onChange={e=>setWeekStart(e.target.value)}/></div></div>
+        {listNotice&&<div className={`notice ${listNotice.type}`}>{listNotice.text}</div>}
+        {currentByDay.length?currentByDay.map(([key,list])=><div className="manage-day-block" key={key}>
+          <div className="manage-day-divider"><div><strong>{list[0].dayLabel}</strong><span>{new Date(`${list[0].scheduledDate}T12:00:00`).toLocaleDateString("es-AR",{day:"numeric",month:"long"})}</span></div><i/></div>
+          {list.map(t=><div className="manage-topic" key={t.id}>
+            <div><div className="topic-area">{t.area}</div>{t.origin==="No planificado"&&<div className="origin-tag">No planificado</div>}<div className={statusClass(t.status)} style={{marginTop:6}}>{t.status}</div></div>
+            <div className="manage-topic-content">{editingId===t.id?<><input className="edit-title-input" value={editTitle} onChange={e=>setEditTitle(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")saveTitle(t.id);if(e.key==="Escape"){setEditingId(null);setEditTitle("");}}} autoFocus/><div className="topic-actions"><button className="text-action save" onClick={()=>saveTitle(t.id)} disabled={!editTitle.trim()||actionId===t.id}>{actionId===t.id?"Guardando…":"Guardar"}</button><button className="text-action" onClick={()=>{setEditingId(null);setEditTitle("");}}>Cancelar</button></div></>:<><div className="topic-title">{t.title}</div><div className="topic-actions"><button className="text-action" onClick={()=>beginEdit(t)}>Editar texto</button><button className="text-action delete" onClick={()=>deleteTopic(t)} disabled={actionId===t.id}>{actionId===t.id?"Eliminando…":"Eliminar"}</button></div></>}</div>
+            <div className="quick-status">{STATUSES.map(s=><button key={s} className={t.status===s?"selected":""} onClick={()=>setStatus(t.id,s)}>{s}</button>)}</div>
+          </div>)}
+        </div>):<div className="empty">Todavía no hay temas para esta semana.</div>}
+      </section>
     </main>
   </div>;
 }

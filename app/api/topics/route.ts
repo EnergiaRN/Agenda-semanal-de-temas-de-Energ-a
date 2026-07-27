@@ -43,9 +43,31 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const user = await getChatGPTUser();
   if (!isAdmin(user?.email)) return Response.json({ error: "Acceso no autorizado." }, { status: 403 });
-  const body = await request.json() as { id?:string; status?:string };
-  if (!body.id || !body.status || !STATUSES.includes(body.status as (typeof STATUSES)[number])) return Response.json({ error: "Estado inválido." }, { status: 400 });
+  try {
+    const body = await request.json() as { id?:string; status?:string; title?:string };
+    if (!body.id) return Response.json({ error: "Falta identificar el tema." }, { status: 400 });
+    if (body.status !== undefined && !STATUSES.includes(body.status as (typeof STATUSES)[number])) return Response.json({ error: "Estado inválido." }, { status: 400 });
+    const title = body.title === undefined ? null : body.title.trim();
+    if (body.title !== undefined && !title) return Response.json({ error: "El texto del tema no puede quedar vacío." }, { status: 400 });
+    if (body.status === undefined && title === null) return Response.json({ error: "No hay cambios para guardar." }, { status: 400 });
+    const db = await ensureDatabase();
+    const result = await db.prepare("UPDATE topics SET status=COALESCE(?,status),title=COALESCE(?,title),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(body.status ?? null,title,body.id).run();
+    if (!Number(result.meta?.changes ?? 0)) return Response.json({ error: "El tema ya no existe." }, { status: 404 });
+    return Response.json({ ok: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message.toLocaleLowerCase().includes("unique")) return Response.json({ error: "Ya existe un tema con ese texto para el mismo día." }, { status: 409 });
+    return Response.json({ error: "No fue posible actualizar el tema." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const user = await getChatGPTUser();
+  if (!isAdmin(user?.email)) return Response.json({ error: "Acceso no autorizado." }, { status: 403 });
+  const body = await request.json() as { id?:string };
+  if (!body.id) return Response.json({ error: "Falta identificar el tema." }, { status: 400 });
   const db = await ensureDatabase();
-  await db.prepare("UPDATE topics SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(body.status,body.id).run();
+  const result = await db.prepare("DELETE FROM topics WHERE id=?").bind(body.id).run();
+  if (!Number(result.meta?.changes ?? 0)) return Response.json({ error: "El tema ya no existe." }, { status: 404 });
   return Response.json({ ok: true });
 }

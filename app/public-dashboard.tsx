@@ -102,7 +102,7 @@ export function PublicDashboard() {
   return (
     <div className="site-shell">
       <header className="topbar">
-        <a className="brand" href="#inicio"><i className="brand-mark" /><span><strong>Secretaría de Energía y Ambiente</strong><span>Gobierno de Río Negro</span></span></a>
+        <a className="brand" href="#inicio"><img className="brand-logo" src="/logo-secretaria-energia-ambiente.jpg" alt="Secretaría de Energía y Ambiente · Gobierno de Río Negro" /></a>
         <div className="top-actions"><a className="manage-link" href="/gestion">Ingresar a gestión</a></div>
       </header>
       <main id="inicio">
