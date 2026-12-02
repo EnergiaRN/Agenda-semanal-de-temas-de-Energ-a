@@ -1,4 +1,8 @@
-# vinext-starter
+# Agenda semanal de temas de Energía y Ambiente
+
+## Regla obligatoria de autorización
+
+NUNCA ejecutar `git add`, `git commit`, `git push` ni subir cambios a un repositorio sin autorización explícita del usuario para la operación correspondiente. Una solicitud de modificar el proyecto no implica ese permiso. Consultar las reglas completas en [AGENTS.md](AGENTS.md) y [CLAUDE.md](CLAUDE.md).
 
 A clean full-stack starter running on
 [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and
